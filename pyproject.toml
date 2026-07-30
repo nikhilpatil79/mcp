@@ -36,7 +36,7 @@ dependencies = [
     # Upper bound is deliberate. mcp 2.0 removed `mcp.server.fastmcp`, which
     # server.py imports. Without the ceiling a future `uv lock` would resolve
     # 2.x and the server would stop importing.
-    "mcp[cli]>=1.28.1,<2",
+    "mcp[cli]>=2.0.0,<3",
     # The dashboard. These already arrive transitively with mcp, but the app
     # imports them directly so they're declared directly.
     "starlette>=0.47",
