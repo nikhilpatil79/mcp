@@ -40,7 +40,7 @@ dependencies = [
     # The dashboard. These already arrive transitively with mcp, but the app
     # imports them directly so they're declared directly.
     "starlette>=0.47",
-    "uvicorn>=0.35",
+    "uvicorn>=0.52.0",
     "sse-starlette>=2.1",
     # The pipeline page parses .github/workflows/*.yml at request time rather
     # than restating it, so the page can't drift from the YAML.
