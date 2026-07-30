@@ -1,7 +1,7 @@
 # mcp-lab
 
-[![CI](https://github.com/nikhilpatil79/mcp-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/nikhilpatil79/mcp-lab/actions/workflows/ci.yml)
-[![E2E](https://github.com/nikhilpatil79/mcp-lab/actions/workflows/e2e.yml/badge.svg)](https://github.com/nikhilpatil79/mcp-lab/actions/workflows/e2e.yml)
+[![CI](https://github.com/nikhilpatil79/mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/nikhilpatil79/mcp/actions/workflows/ci.yml)
+[![E2E](https://github.com/nikhilpatil79/mcp/actions/workflows/e2e.yml/badge.svg)](https://github.com/nikhilpatil79/mcp/actions/workflows/e2e.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)](https://www.python.org/downloads/)
 [![Checked with ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
@@ -31,8 +31,8 @@ Needs [uv](https://docs.astral.sh/uv/) and Python 3.13. Docker is optional — y
 only need it for the Postgres server.
 
 ```bash
-git clone https://github.com/nikhilpatil79/mcp-lab.git
-cd mcp-lab
+git clone https://github.com/nikhilpatil79/mcp.git
+cd mcp
 uv sync --group dev
 uv run pytest -q          # all green, no Docker or network needed
 ```

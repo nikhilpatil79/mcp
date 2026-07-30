@@ -21,8 +21,8 @@ Requires [uv](https://docs.astral.sh/uv/) and Python 3.13. Docker is optional â€
 you only need it for the Postgres server and the integration tests.
 
 ```bash
-git clone https://github.com/nikhilpatil79/mcp-lab.git
-cd mcp-lab
+git clone https://github.com/nikhilpatil79/mcp.git
+cd mcp
 uv sync --group dev
 
 # Generates .env with random passwords on first run.
@@ -98,13 +98,18 @@ account. They appear in `pyproject.toml` (`[project.urls]`), the README badges,
 of them:
 
 ```bash
-# macOS/Linux
-grep -rl 'nikhilpatil79/mcp-lab' --exclude-dir=.git . | xargs sed -i 's|nikhilpatil79/mcp-lab|YOUR-USERNAME/mcp-lab|g'
+# macOS/Linux -- replace OWNER/REPO with your own
+grep -rl 'nikhilpatil79/mcp' --exclude-dir=.git . |
+  xargs sed -i 's|nikhilpatil79/mcp|OWNER/REPO|g'
 ```
 
 ```powershell
-# Windows
-Get-ChildItem -Recurse -File -Exclude .git | Select-String -List 'nikhilpatil79/mcp-lab' |
-  ForEach-Object { (Get-Content $_.Path -Raw) -replace 'nikhilpatil79/mcp-lab','YOUR-USERNAME/mcp-lab' |
+# Windows -- replace OWNER/REPO with your own
+Get-ChildItem -Recurse -File -Exclude .git | Select-String -List 'nikhilpatil79/mcp' |
+  ForEach-Object { (Get-Content $_.Path -Raw) -replace 'nikhilpatil79/mcp','OWNER/REPO' |
   Set-Content $_.Path -Encoding utf8 }
 ```
+
+Note that the Python package is named `mcp-lab` (in `pyproject.toml`) while the
+repository is named `mcp`. Those are independent â€” renaming one does not require
+renaming the other.

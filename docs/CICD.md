@@ -16,13 +16,18 @@ deliberately, and touches the outside world. They have different triggers,
 different permissions, and different consequences when they go wrong. This repo
 keeps them in separate files for that reason.
 
-> **These workflows have never run.** This repository has no commits and no
-> GitHub remote yet, so nothing here has been executed by GitHub. The YAML
-> parses, the action and version numbers were checked against current
-> documentation, and every command in them runs locally — but the first real
-> run will be yours. Expect to fix something. That is normal, and watching the
-> first red build get to green is a better lesson than a pipeline that worked
-> immediately.
+> **The first run was red, and the reason is worth keeping.** Every job failed
+> in about two seconds — before a line of project code ran — because the
+> workflows referenced `astral-sh/setup-uv@v9`. That tag does not exist:
+> astral-sh stopped publishing moving major aliases after `v7` and now ships
+> only exact versions like `v9.0.0`. GitHub resolves every `uses:` before
+> running a step, so an unresolvable ref kills the job instantly.
+>
+> Two things generalise from that. **A job that fails in seconds is almost never
+> your code** — it is checkout, action resolution, or auth. And **`@v9` is a
+> promise the publisher has to keep**: a major-version alias exists only if
+> somebody maintains it, so verify the tag exists rather than assuming the
+> convention holds.
 
 > **Prefer to look at it than read about it?** Start the dashboard and open
 > **<http://127.0.0.1:8765/pipeline>**. It lays the same material out visually,
@@ -38,11 +43,11 @@ keeps them in separate files for that reason.
 Nothing above happens until the code is on GitHub:
 
 ```bash
-cd mcp-lab       # wherever you cloned it
+cd mcp       # wherever you cloned it
 git add -A
 git status       # confirm .env is NOT listed. It is gitignored; check anyway.
 git commit -m "MCP teaching workspace: server, dashboard, docs, CI"
-gh repo create mcp-lab --public --source=. --push
+gh repo create mcp --public --source=. --push
 ```
 
 Check `git status` before that first commit even though `.gitignore` covers
