@@ -169,7 +169,7 @@ jobs:
       # Not published anywhere -- downloadable from the run's summary page for
       # 14 days. Proving the package builds is the point; release.yml is what
       # actually ships it.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mcp-lab-dist
           path: dist/
