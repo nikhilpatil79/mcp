@@ -1,0 +1,73 @@
+# Nightly end-to-end check of the dashboard and its lessons.
+#
+# Deliberately NOT part of CI. It boots the whole stack -- Postgres, four MCP
+# servers, the web app -- and depends on `uvx` fetching third-party servers
+# from PyPI at run time. That is a lot of moving parts outside this repo's
+# control, and a flaky job wired into pull requests trains people to click
+# "re-run" without reading.
+#
+# So it runs on a schedule instead. If `postgres-mcp` ships a release that
+# breaks the read-only lesson, this tells you the next morning rather than in
+# the middle of someone's pull request.
+#
+# This split -- fast deterministic gates on PRs, slow environment-dependent
+# checks on a timer -- is worth internalising. It is the usual answer to
+# "our CI is red half the time for reasons unrelated to the change".
+
+name: E2E (nightly)
+
+on:
+  schedule:
+    - cron: "0 3 * * *" # 03:00 UTC daily
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dashboard:
+    name: Dashboard lessons
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      POSTGRES_PASSWORD: ci-postgres-not-a-secret
+      MCP_RO_PASSWORD: ci-readonly-not-a-secret
+      MCP_LAB_ROOT: ${{ github.workspace }}
+      NOTES_DB_PATH: ${{ github.workspace }}/notes.json
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v9
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - run: uv sync --group dev --locked
+
+      - name: Start Postgres
+        run: docker compose up -d --wait
+
+      # Backgrounded, output to a file. The dashboard serves the API and the
+      # page from one process and spawns the MCP servers as children -- there
+      # is no second thing to start.
+      - name: Start the dashboard
+        run: uv run mcp-lab-ui --no-open > dashboard.log 2>&1 &
+
+      # check_dashboard.py polls for readiness itself, so no sleep here. It
+      # runs every lesson and asserts each step matched what the lesson claims
+      # -- including that the two "this gets refused" steps still get refused.
+      - name: Run every lesson and check it behaved as advertised
+        run: uv run python scripts/check_dashboard.py
+
+      - name: Dashboard log
+        if: failure()
+        run: cat dashboard.log
+
+      - name: Database logs
+        if: failure()
+        run: docker compose logs postgres
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

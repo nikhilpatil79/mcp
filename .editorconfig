@@ -1,0 +1,48 @@
+# Keeps line endings and indentation consistent across a tree that contains
+# Python, PowerShell, shell, SQL, YAML, HTML and Markdown -- edited on both
+# Windows and Unix. Without this, the first cross-platform contributor produces
+# a diff that is 100% line-ending churn.
+#
+# https://editorconfig.org -- supported natively by VS Code, JetBrains, Vim,
+# and most others.
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.py]
+indent_size = 4
+max_line_length = 100
+
+# YAML is whitespace-sensitive and conventionally two-space.
+[*.{yml,yaml}]
+indent_size = 2
+
+[*.{json,html,css,js}]
+indent_size = 2
+
+[*.sql]
+indent_size = 2
+
+# PowerShell scripts keep CRLF: they are Windows-facing, and some older hosts
+# are unhappy with LF-only script files.
+[*.ps1]
+end_of_line = crlf
+
+# Shell scripts must be LF -- CRLF breaks the shebang line with a confusing
+# "bad interpreter: no such file or directory".
+[*.sh]
+end_of_line = lf
+
+# Trailing whitespace is significant in Markdown (two spaces = line break).
+[*.md]
+trim_trailing_whitespace = false
+
+[Makefile]
+indent_style = tab

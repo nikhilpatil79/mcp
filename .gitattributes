@@ -1,0 +1,63 @@
+# Line-ending policy. This file is not optional housekeeping -- without it, a
+# clone on Windows with core.autocrlf=true rewrites the shell scripts to CRLF,
+# and a CRLF shebang fails with the famously unhelpful
+#
+#     bash: ./scripts/setup-env.sh: /usr/bin/env^M: bad interpreter
+#
+# Normalise everything to LF in the repository. Git still checks files out with
+# native endings where that is wanted (see the .ps1 rule below).
+* text=auto eol=lf
+
+# Shell scripts MUST be LF, on every platform, including Windows checkouts.
+*.sh    text eol=lf
+
+# PowerShell keeps CRLF: it is Windows-facing, and some older hosts mis-parse
+# LF-only script files.
+*.ps1   text eol=crlf
+*.psm1  text eol=crlf
+*.psd1  text eol=crlf
+*.cmd   text eol=crlf
+*.bat   text eol=crlf
+
+# Explicit for the file types in this tree, so nothing depends on Git guessing.
+*.py     text eol=lf diff=python
+*.pyi    text eol=lf diff=python
+*.md     text eol=lf
+*.yml    text eol=lf
+*.yaml   text eol=lf
+*.json   text eol=lf
+*.toml   text eol=lf
+*.sql    text eol=lf
+*.html   text eol=lf diff=html
+*.css    text eol=lf
+*.js     text eol=lf
+*.txt    text eol=lf
+Dockerfile      text eol=lf
+.gitignore      text eol=lf
+.gitattributes  text eol=lf
+.editorconfig   text eol=lf
+.env.example    text eol=lf
+.python-version text eol=lf
+LICENSE         text eol=lf
+
+# Never touched: no line-ending translation, no diffing as text.
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.webp  binary
+*.svg   text eol=lf
+*.ico   binary
+*.pdf   binary
+*.whl   binary
+*.gz    binary
+*.zip   binary
+
+# Generated, and enormous. Collapsed in pull request diffs by default; still
+# committed, because CI runs `uv sync --locked` and needs it to be authoritative.
+uv.lock linguist-generated=true -diff
+
+# GitHub's language stats otherwise report this as an HTML project, because the
+# three dashboard pages are larger than the Python that serves them.
+src/mcp_lab_ui/static/*.html linguist-vendored=false linguist-detectable=true
+docs/**  linguist-documentation=true

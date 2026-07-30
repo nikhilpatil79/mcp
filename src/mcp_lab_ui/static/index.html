@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MCP Lab — protocol dashboard</title>
+<style>
+  :root {
+    --bg: #0e1116; --panel: #161b22; --panel2: #1c232c; --line: #2a323d;
+    --fg: #e6edf3; --dim: #8b949e; --dimmer: #6a737d;
+    --out: #58a6ff;      /* client -> server */
+    --in: #7ee787;       /* server -> client */
+    --err: #ff7b72; --warn: #f0b72f; --accent: #d2a8ff;
+    --mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 14px/1.5 -apple-system, "Segoe UI", system-ui, sans-serif;
+    height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  header {
+    padding: 10px 16px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap; background: var(--panel);
+  }
+  h1 { font-size: 15px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  h1 span { color: var(--dim); font-weight: 400; }
+  .legend { display: flex; gap: 14px; font-size: 11.5px; color: var(--dim); flex-wrap: wrap; }
+  .legend b { color: var(--fg); font-weight: 600; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+
+  main { flex: 1; display: grid; grid-template-columns: 290px 380px 1fr; min-height: 0; }
+  section { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
+  section:last-child { border-right: none; }
+  .head {
+    padding: 8px 12px; font-size: 11px; text-transform: uppercase; letter-spacing: .09em;
+    color: var(--dim); border-bottom: 1px solid var(--line); background: var(--panel);
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex: none;
+  }
+  .body { overflow-y: auto; flex: 1; min-height: 0; }
+
+  /* ---- servers ---- */
+  .server { border-bottom: 1px solid var(--line); }
+  .server-top { padding: 9px 12px; display: flex; align-items: center; gap: 8px; }
+  .server-name { font-weight: 600; font-family: var(--mono); font-size: 13px; }
+  .server-detail { font-size: 11px; color: var(--dimmer); padding: 0 12px 8px 12px; word-break: break-word; }
+  .counts { margin-left: auto; font-size: 11px; color: var(--dim); font-family: var(--mono); }
+  .group { padding: 2px 0 8px; }
+  .group-label {
+    font-size: 10px; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--dimmer); padding: 4px 12px 3px;
+  }
+  .group-label em { font-style: normal; color: var(--accent); opacity: .85; }
+  .item {
+    padding: 4px 12px 4px 20px; font-family: var(--mono); font-size: 12px;
+    cursor: pointer; display: flex; align-items: center; gap: 6px;
+  }
+  .item:hover { background: var(--panel2); }
+  .item.sel { background: #1f6feb33; box-shadow: inset 2px 0 0 var(--out); }
+  .item .ro { font-size: 9.5px; color: var(--in); border: 1px solid #2ea04355; border-radius: 3px; padding: 0 3px; }
+  .item .rw { font-size: 9.5px; color: var(--warn); border: 1px solid #f0b72f55; border-radius: 3px; padding: 0 3px; }
+
+  /* ---- inspector ---- */
+  .pad { padding: 12px; }
+  .desc { font-size: 12px; color: var(--dim); margin: 0 0 10px; white-space: pre-wrap; }
+  label { display: block; font-size: 11px; color: var(--dim); margin: 10px 0 4px; }
+  textarea {
+    width: 100%; background: var(--bg); color: var(--fg); border: 1px solid var(--line);
+    border-radius: 6px; padding: 8px; font-family: var(--mono); font-size: 12px; resize: vertical;
+  }
+  textarea:focus { outline: none; border-color: var(--out); }
+  button {
+    background: var(--out); color: #04101f; border: 0; border-radius: 6px;
+    padding: 7px 14px; font-weight: 650; cursor: pointer; font-size: 12.5px;
+  }
+  button:hover { filter: brightness(1.1); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.ghost { background: transparent; color: var(--dim); border: 1px solid var(--line); font-weight: 500; }
+  pre {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 9px;
+    font-family: var(--mono); font-size: 11.5px; overflow-x: auto; white-space: pre-wrap;
+    word-break: break-word; margin: 0;
+  }
+  .ok { color: var(--in); } .bad { color: var(--err); }
+  .empty { color: var(--dimmer); font-size: 12.5px; padding: 24px 14px; text-align: center; line-height: 1.7; }
+
+  /* ---- wire log ---- */
+  .frame { border-bottom: 1px solid #1e242c; font-family: var(--mono); font-size: 12px; }
+  .frame-top { padding: 5px 12px; display: flex; gap: 8px; align-items: baseline; cursor: pointer; }
+  .frame-top:hover { background: var(--panel2); }
+  .seq { color: var(--dimmer); font-size: 10.5px; min-width: 34px; }
+  .arrow { font-weight: 700; min-width: 34px; font-size: 11px; }
+  .arrow.out { color: var(--out); } .arrow.in { color: var(--in); }
+  .srv { color: var(--accent); font-size: 11px; min-width: 62px; }
+  .method { flex: 1; word-break: break-all; }
+  .rid { color: var(--dimmer); font-size: 10.5px; }
+  .frame pre { margin: 0 12px 9px; font-size: 11px; }
+  select {
+    background: var(--panel2); color: var(--fg); border: 1px solid var(--line);
+    border-radius: 5px; padding: 3px 6px; font-size: 11.5px;
+  }
+  .toggle { font-size: 11px; color: var(--dim); cursor: pointer; user-select: none; }
+  .toggle input { vertical-align: -1px; margin-right: 3px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>MCP Lab <span>— protocol dashboard</span></h1>
+  <div class="legend" style="gap:16px">
+    <a href="/" style="color:var(--out);text-decoration:none">&larr; guided lessons</a>
+    <a href="/pipeline" style="color:var(--out);text-decoration:none">CI/CD pipeline &rarr;</a>
+  </div>
+  <div class="legend">
+    <span><span class="dot" style="background:var(--out)"></span><b>&rarr; request</b> client&nbsp;to&nbsp;server</span>
+    <span><span class="dot" style="background:var(--in)"></span><b>&larr; response</b> server&nbsp;to&nbsp;client</span>
+    <span><b>tools</b> model-controlled</span>
+    <span><b>resources</b> app-controlled</span>
+    <span><b>prompts</b> user-controlled</span>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="head"><span>Servers</span><span id="srv-count"></span></div>
+    <div class="body" id="servers"></div>
+  </section>
+
+  <section>
+    <div class="head"><span>Inspector</span></div>
+    <div class="body" id="inspector">
+      <div class="empty">
+        Pick a tool, resource, or prompt on the left.<br />
+        Every call you make appears as real JSON-RPC frames&nbsp;&rarr;
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="head">
+      <span>Wire log <span id="frame-count" style="color:var(--dimmer)"></span></span>
+      <span style="display:flex;gap:10px;align-items:center">
+        <select id="filter"><option value="">all servers</option></select>
+        <label class="toggle"><input type="checkbox" id="follow" checked />follow</label>
+        <button class="ghost" id="clear">clear</button>
+      </span>
+    </div>
+    <div class="body" id="frames"></div>
+  </section>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let STATUS = {}, SELECTED = null, FRAMES = [];
+
+const esc = (s) => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+
+// ---------- servers ----------
+const STATE_COLOR = { ready: 'var(--in)', connecting: 'var(--warn)', failed: 'var(--err)', skipped: 'var(--dimmer)' };
+
+async function loadServers() {
+  STATUS = await (await fetch('/api/servers')).json();
+  const box = $('#servers');
+  const ready = Object.values(STATUS).filter(s => s.state === 'ready').length;
+  $('#srv-count').textContent = `${ready}/${Object.keys(STATUS).length} ready`;
+
+  const filter = $('#filter');
+  if (filter.options.length === 1) {
+    for (const name of Object.keys(STATUS)) filter.add(new Option(name, name));
+  }
+
+  box.innerHTML = Object.entries(STATUS).map(([name, s]) => {
+    const c = s.counts || {};
+    let inner = `<div class="server"><div class="server-top">
+      <span class="dot" style="background:${STATE_COLOR[s.state] || 'var(--dimmer)'}"></span>
+      <span class="server-name">${esc(name)}</span>
+      <span class="counts">${s.state === 'ready' ? `${c.tools||0}T ${c.resources||0}R ${c.prompts||0}P` : esc(s.state)}</span>
+    </div>`;
+    if (s.detail) inner += `<div class="server-detail">${esc(s.detail)}</div>`;
+
+    if (s.state === 'ready') {
+      if (s.tools?.length) {
+        inner += `<div class="group"><div class="group-label">tools <em>· model-controlled</em></div>` +
+          s.tools.map(t => {
+            const ro = t.annotations?.readOnlyHint === true;
+            const dz = t.annotations?.destructiveHint === true;
+            const tag = ro ? `<span class="ro">read</span>` : dz ? `<span class="rw">destructive</span>` : '';
+            return `<div class="item" data-kind="tool" data-server="${esc(name)}" data-name="${esc(t.name)}">${esc(t.name)}${tag}</div>`;
+          }).join('') + `</div>`;
+      }
+      if (s.resources?.length) {
+        inner += `<div class="group"><div class="group-label">resources <em>· app-controlled</em></div>` +
+          s.resources.map(r => `<div class="item" data-kind="resource" data-server="${esc(name)}" data-name="${esc(r.uri)}">${esc(r.uri)}</div>`).join('') + `</div>`;
+      }
+      if (s.prompts?.length) {
+        inner += `<div class="group"><div class="group-label">prompts <em>· user-controlled</em></div>` +
+          s.prompts.map(p => `<div class="item" data-kind="prompt" data-server="${esc(name)}" data-name="${esc(p.name)}">${esc(p.name)}</div>`).join('') + `</div>`;
+      }
+    }
+    return inner + `</div>`;
+  }).join('');
+
+  box.querySelectorAll('.item').forEach(el => el.onclick = () => select(el.dataset));
+}
+
+// ---------- inspector ----------
+function skeletonFor(schema) {
+  const props = schema?.properties || {};
+  const out = {};
+  for (const [k, v] of Object.entries(props)) {
+    out[k] = v.type === 'array' ? [] : v.type === 'number' || v.type === 'integer' ? 0
+           : v.type === 'boolean' ? false : v.type === 'object' ? {} : '';
+  }
+  return out;
+}
+
+function select(d) {
+  SELECTED = d;
+  document.querySelectorAll('.item').forEach(el =>
+    el.classList.toggle('sel', el.dataset.kind === d.kind && el.dataset.server === d.server && el.dataset.name === d.name));
+
+  const s = STATUS[d.server];
+  const box = $('#inspector');
+
+  if (d.kind === 'tool') {
+    const t = s.tools.find(x => x.name === d.name);
+    box.innerHTML = `<div class="pad">
+      <div style="font-family:var(--mono);font-weight:650;margin-bottom:6px">${esc(t.name)}</div>
+      <p class="desc">${esc(t.description || '(no description — the model sees nothing here)')}</p>
+      <details><summary style="cursor:pointer;color:var(--dim);font-size:11.5px">input schema (what the model is shown)</summary>
+        <pre style="margin-top:6px">${esc(JSON.stringify(t.schema, null, 2))}</pre></details>
+      <label>arguments (JSON)</label>
+      <textarea id="args" rows="6">${esc(JSON.stringify(skeletonFor(t.schema), null, 2))}</textarea>
+      <div style="margin-top:10px"><button id="go">Call tool</button></div>
+      <div id="result" style="margin-top:12px"></div></div>`;
+    $('#go').onclick = () => run('/api/call', () => ({ server: d.server, tool: d.name, args: JSON.parse($('#args').value || '{}') }));
+
+  } else if (d.kind === 'resource') {
+    const isTpl = d.name.includes('{');
+    box.innerHTML = `<div class="pad">
+      <div style="font-family:var(--mono);font-weight:650;margin-bottom:6px">${esc(d.name)}</div>
+      <p class="desc">Reading a resource must be free of side effects — the application decides when to load it, not the model.</p>
+      ${isTpl ? `<label>URI (fill in the {placeholder})</label>
+        <textarea id="uri" rows="2">${esc(d.name.replace(/\{[^}]+\}/g, '1'))}</textarea>` : ''}
+      <div style="margin-top:10px"><button id="go">Read resource</button></div>
+      <div id="result" style="margin-top:12px"></div></div>`;
+    $('#go').onclick = () => run('/api/resource', () => ({ server: d.server, uri: isTpl ? $('#uri').value.trim() : d.name }));
+
+  } else {
+    const p = s.prompts.find(x => x.name === d.name);
+    const skel = Object.fromEntries((p.arguments || []).map(a => [a, '']));
+    box.innerHTML = `<div class="pad">
+      <div style="font-family:var(--mono);font-weight:650;margin-bottom:6px">${esc(p.name)}</div>
+      <p class="desc">${esc(p.description || '')}</p>
+      <label>arguments (JSON)</label>
+      <textarea id="args" rows="4">${esc(JSON.stringify(skel, null, 2))}</textarea>
+      <div style="margin-top:10px"><button id="go">Get prompt</button></div>
+      <div id="result" style="margin-top:12px"></div></div>`;
+    $('#go').onclick = () => run('/api/prompt', () => ({ server: d.server, name: d.name, args: JSON.parse($('#args').value || '{}') }));
+  }
+}
+
+async function run(url, buildBody) {
+  const btn = $('#go'), out = $('#result');
+  let body;
+  try { body = buildBody(); }
+  catch (e) { out.innerHTML = `<div class="bad">Invalid JSON: ${esc(e.message)}</div>`; return; }
+
+  btn.disabled = true; out.innerHTML = `<span style="color:var(--dim)">calling…</span>`;
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (j.error) { out.innerHTML = `<div class="bad">${esc(j.error)}</div>`; }
+    else if (j.isError) { out.innerHTML = `<div class="bad">isError: true — the model sees this and can self-correct</div><pre>${esc(j.text)}</pre>`; }
+    else {
+      let html = `<div class="ok">ok</div>`;
+      if (j.text) html += `<pre>${esc(j.text)}</pre>`;
+      if (j.structured) html += `<label>structuredContent</label><pre>${esc(JSON.stringify(j.structured, null, 2))}</pre>`;
+      if (j.contents) html += j.contents.map(c => `<label>${esc(c.mimeType || '')}</label><pre>${esc(c.text ?? '(binary)')}</pre>`).join('');
+      if (j.messages) html += j.messages.map(m => `<label>${esc(m.role)}</label><pre>${esc(m.text)}</pre>`).join('');
+      out.innerHTML = html;
+    }
+  } catch (e) { out.innerHTML = `<div class="bad">${esc(e.message)}</div>`; }
+  btn.disabled = false;
+  loadServers();
+}
+
+// ---------- wire log ----------
+function frameRow(f) {
+  const dirOut = f.direction === 'out';
+  const t = new Date(f.ts * 1000).toLocaleTimeString('en-GB', { hour12: false });
+  return `<div class="frame" data-server="${esc(f.server)}">
+    <div class="frame-top">
+      <span class="seq">${f.seq}</span>
+      <span class="arrow ${dirOut ? 'out' : 'in'}">${dirOut ? '→' : '←'}</span>
+      <span class="srv">${esc(f.server)}</span>
+      <span class="method">${esc(f.method)}</span>
+      <span class="rid">${f.id ?? ''} ${t}</span>
+    </div>
+    <pre hidden>${esc(JSON.stringify(f.payload, null, 2))}</pre></div>`;
+}
+
+function addFrame(f) {
+  FRAMES.push(f);
+  const box = $('#frames');
+  const sel = $('#filter').value;
+  if (sel && f.server !== sel) { updateCount(); return; }
+  box.insertAdjacentHTML('beforeend', frameRow(f));
+  const row = box.lastElementChild;
+  row.querySelector('.frame-top').onclick = () => {
+    const pre = row.querySelector('pre'); pre.hidden = !pre.hidden;
+  };
+  while (box.children.length > 500) box.removeChild(box.firstElementChild);
+  if ($('#follow').checked) box.scrollTop = box.scrollHeight;
+  updateCount();
+}
+
+function updateCount() { $('#frame-count').textContent = `· ${FRAMES.length}`; }
+
+function rerender() {
+  const sel = $('#filter').value, box = $('#frames');
+  box.innerHTML = FRAMES.filter(f => !sel || f.server === sel).map(frameRow).join('');
+  box.querySelectorAll('.frame').forEach(row => {
+    row.querySelector('.frame-top').onclick = () => {
+      const pre = row.querySelector('pre'); pre.hidden = !pre.hidden;
+    };
+  });
+  box.scrollTop = box.scrollHeight;
+  updateCount();
+}
+
+$('#filter').onchange = rerender;
+$('#clear').onclick = () => { FRAMES = []; rerender(); };
+
+// ---------- boot ----------
+(async () => {
+  await loadServers();
+  FRAMES = await (await fetch('/api/frames')).json();
+  rerender();
+
+  const es = new EventSource('/api/stream');
+  es.addEventListener('frame', (e) => addFrame(JSON.parse(e.data)));
+
+  // Servers connect asynchronously; refresh while any are still coming up.
+  const poll = setInterval(async () => {
+    await loadServers();
+    if (!Object.values(STATUS).some(s => s.state === 'connecting')) clearInterval(poll);
+  }, 1500);
+})();
+</script>
+</body>
+</html>

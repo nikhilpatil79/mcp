@@ -1,0 +1,30 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Runtime note store (data, not source)
+notes.json
+notes.json.tmp
+
+# Local secrets. .env.example is the committed template; .env never is.
+.env
+.env.local
+
+# Machine-local Claude Code state: your enabled servers and extra permissions.
+# .claude/settings.json IS committed -- it is the shared allowlist.
+.claude/settings.local.json
+
+# Logs written by the dashboard, the smoke tests and CI
+*.log

@@ -1,0 +1,32 @@
+# Dependency updates as pull requests, so they arrive through CI like any
+# other change instead of as a surprise the day something breaks.
+#
+# The `github-actions` block matters more than it looks. Every `uses:` in
+# .github/workflows/ is third-party code running with a token that can write
+# to this repository -- an unmaintained action is a supply-chain hole, and
+# this is what keeps them current.
+
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # One PR for all of them. Ten separate version-bump PRs a week is how
+      # people learn to stop reading Dependabot.
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      dev-dependencies:
+        dependency-type: development
+
+  - package-ecosystem: docker
+    directory: /infra/postgres
+    schedule:
+      interval: monthly

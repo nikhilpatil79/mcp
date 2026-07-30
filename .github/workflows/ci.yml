@@ -1,0 +1,169 @@
+# The pipeline that runs on every push and pull request.
+#
+# Read it top to bottom as four widening circles of confidence:
+#
+#   lint         does the code parse and follow the house rules?   (seconds)
+#   test         does the server speak MCP correctly?              (~1 min, no Docker)
+#   integration  do the real servers actually come up and answer?  (~3 min, needs Docker)
+#   build        does it package?                                  (seconds)
+#
+# The ordering is deliberate. Each circle is slower and more fragile than the
+# last, so the cheap checks fail first and you get the answer sooner.
+
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch: # lets you run it by hand from the Actions tab
+
+# A new push to the same branch cancels the run still in flight. Without this,
+# a busy branch queues up runs testing code nobody is looking at any more.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege, set once at the top. Jobs that need more say so themselves.
+# The default for a repository can be read-write; pinning it here means this
+# pipeline cannot push code no matter how the repo is configured.
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v9
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      # --locked, not --frozen: this FAILS if uv.lock is out of step with
+      # pyproject.toml. That is the point -- it catches "I added a dependency
+      # and forgot to commit the lockfile", which otherwise only shows up as a
+      # mystery failure on someone else's machine.
+      - run: uv sync --group dev --locked
+
+      - name: ruff check
+        run: uv run ruff check .
+
+      # Advisory, not a gate. The formatter disagrees with some deliberate
+      # layout in the teaching files, and a pipeline that fails on style
+      # trains people to ignore red builds. Shown, not enforced.
+      - name: ruff format (advisory)
+        run: uv run ruff format --diff .
+        continue-on-error: true
+
+  test:
+    name: Protocol tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false # one OS failing shouldn't hide the other's result
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v9
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - run: uv sync --group dev --locked
+
+      # Every test here is hermetic: test_server.py drives the MCP server
+      # through the SDK's in-memory transport, and the dashboard tests rebuild
+      # the route table without the lifespan so nothing is spawned. No Docker,
+      # no database, no network -- which is what makes it cheap enough to run on
+      # two operating systems.
+      #
+      # Anything that needs the live stack lives in scripts/check_dashboard.py
+      # and runs in e2e.yml instead.
+      - name: pytest
+        run: uv run pytest -q
+
+  integration:
+    name: Live MCP servers
+    runs-on: ubuntu-latest
+    needs: [lint, test] # don't burn 3 minutes on Docker if pytest is already red
+    env:
+      # Throwaway credentials for a database that exists for ~3 minutes and is
+      # never reachable from outside the runner. Real secrets belong in
+      # repository secrets; inventing ephemeral ones here keeps this job
+      # runnable on a fork, where secrets are not available.
+      POSTGRES_PASSWORD: ci-postgres-not-a-secret
+      MCP_RO_PASSWORD: ci-readonly-not-a-secret
+      # .mcp.json points the notes server at a Windows path by default. These
+      # override it so the same config file works on a Linux runner.
+      MCP_LAB_ROOT: ${{ github.workspace }}
+      NOTES_DB_PATH: ${{ github.workspace }}/notes.json
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v9
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - run: uv sync --group dev --locked
+
+      # Builds infra/postgres/Dockerfile, then blocks until the healthcheck in
+      # docker-compose.yml passes. --wait is what makes the next step reliable
+      # instead of racing the database's startup.
+      - name: Start Postgres
+        run: docker compose up -d --wait
+
+      # The real test: spawn the servers over stdio exactly as Claude Code
+      # would, initialize, list tools, call them. Unit tests cannot tell you
+      # that `uvx postgres-mcp` still starts or that the login still works.
+      - name: Drive the notes server
+        run: uv run python scripts/drive_servers.py notes
+
+      # A security control that is never tested is a security control you are
+      # guessing about. grep turns "the read-only boundary holds" into a
+      # build-breaking assertion.
+      - name: Drive Postgres, and assert writes are refused
+        shell: bash
+        run: |
+          uv run python scripts/drive_servers.py postgres | tee smoke.log
+          grep -q "write refused: YES" smoke.log
+
+      # Only runs when something above failed. Postgres init errors are
+      # invisible otherwise -- the container just never turns healthy.
+      - name: Database logs
+        if: failure()
+        run: docker compose logs postgres
+
+      # always(), so a failure earlier doesn't leave the volume behind on a
+      # self-hosted runner. -v because CI data is disposable by definition.
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
+
+  build:
+    name: Build wheel
+    runs-on: ubuntu-latest
+    needs: [lint, test]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v9
+
+      - run: uv build
+
+      # Not published anywhere -- downloadable from the run's summary page for
+      # 14 days. Proving the package builds is the point; release.yml is what
+      # actually ships it.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mcp-lab-dist
+          path: dist/
+          retention-days: 14

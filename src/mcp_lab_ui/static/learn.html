@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Understand MCP — guided walkthrough</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --card: #ffffff; --ink: #1b1b19; --mid: #5c5c56; --soft: #8a8a82;
+    --line: #e2e2dc; --accent: #2f6fdb; --accent-soft: #eaf1fd;
+    --good: #1a7f4b; --good-soft: #e8f6ee; --warn: #b4520a; --warn-soft: #fdf0e4;
+    --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.65 -apple-system, "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 940px; margin: 0 auto; padding: 28px 22px 80px; }
+
+  header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; }
+  h1 { font-size: 25px; margin: 0; letter-spacing: -.3px; }
+  .sub { color: var(--mid); font-size: 15px; margin: 0 0 26px; }
+  a.plain { color: var(--accent); text-decoration: none; font-size: 14px; }
+  a.plain:hover { text-decoration: underline; }
+
+  /* ---------- lesson cards ---------- */
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 15px 16px; cursor: pointer; text-align: left; font: inherit; color: inherit;
+    transition: border-color .12s, transform .12s, box-shadow .12s;
+  }
+  .card:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 5px 18px #0000000e; }
+  .card:disabled { opacity: .5; cursor: not-allowed; }
+  .card.active { border-color: var(--accent); background: var(--accent-soft); }
+  .card .hook { font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--accent); font-weight: 700; }
+  .card h3 { margin: 5px 0 6px; font-size: 16.5px; letter-spacing: -.2px; }
+  .card p { margin: 0; font-size: 13.5px; color: var(--mid); line-height: 1.5; }
+  .card .blocked { color: var(--warn); font-size: 12.5px; margin-top: 7px; }
+
+  /* ---------- stage ---------- */
+  .stage { margin-top: 28px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+
+  .diagram { padding: 26px 20px 20px; }
+  .rail { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: relative; }
+  .node {
+    border: 2px solid var(--line); border-radius: 10px; padding: 12px 16px;
+    text-align: center; min-width: 150px; background: var(--card); transition: border-color .25s, background .25s;
+  }
+  .node.lit { border-color: var(--accent); background: var(--accent-soft); }
+  .node .who { font-weight: 700; font-size: 15px; }
+  .node .what { font-size: 12.5px; color: var(--soft); margin-top: 2px; }
+  .lane { flex: 1; position: relative; height: 44px; }
+  .lane::before {
+    content: ""; position: absolute; top: 50%; left: 0; right: 0; height: 2px;
+    background: repeating-linear-gradient(90deg, var(--line) 0 7px, transparent 7px 14px);
+  }
+  .pkt {
+    position: absolute; top: 50%; transform: translate(-50%, -50%);
+    background: var(--accent); color: #fff; font: 600 11.5px/1 var(--mono);
+    padding: 6px 10px; border-radius: 20px; white-space: nowrap;
+    opacity: 0; transition: left .85s cubic-bezier(.4,0,.2,1), opacity .25s;
+    box-shadow: 0 3px 10px #2f6fdb44;
+  }
+  .pkt.back { background: var(--good); box-shadow: 0 3px 10px #1a7f4b44; }
+
+  /* ---------- step ---------- */
+  .steps-bar { display: flex; gap: 6px; padding: 0 20px 16px; }
+  .pip { flex: 1; height: 4px; border-radius: 3px; background: var(--line); transition: background .2s; }
+  .pip.done { background: var(--accent); }
+
+  .step { padding: 22px 24px 24px; border-top: 1px solid var(--line); }
+  .step .n { font-size: 12.5px; color: var(--soft); font-weight: 600; letter-spacing: .04em; }
+  .step h2 { font-size: 21px; margin: 4px 0 12px; letter-spacing: -.3px; }
+  .step .explain { font-size: 16px; color: #33332e; white-space: pre-wrap; margin: 0 0 18px; }
+
+  .takeaway {
+    background: var(--good-soft); border-left: 4px solid var(--good);
+    padding: 12px 15px; border-radius: 0 8px 8px 0; font-size: 15px; margin: 18px 0 0;
+  }
+  .takeaway b { color: var(--good); }
+
+  .out { margin-top: 18px; }
+  .out-label { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--soft); margin-bottom: 6px; font-weight: 600; }
+  pre {
+    background: #fbfbf9; border: 1px solid var(--line); border-radius: 8px; padding: 12px;
+    font-family: var(--mono); font-size: 13px; overflow-x: auto; margin: 0; white-space: pre-wrap; word-break: break-word;
+  }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--soft); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  td.mono { font-family: var(--mono); font-size: 13px; }
+
+  .flag { display: inline-block; padding: 3px 9px; border-radius: 20px; font-size: 12.5px; font-weight: 650; }
+  .flag.err { background: var(--warn-soft); color: var(--warn); }
+  .flag.ok { background: var(--good-soft); color: var(--good); }
+
+  details { margin-top: 16px; }
+  summary { cursor: pointer; color: var(--accent); font-size: 14px; user-select: none; }
+  details[open] summary { margin-bottom: 9px; }
+  .frame-line { font-family: var(--mono); font-size: 12.5px; padding: 3px 0; color: var(--mid); }
+  .frame-line b { color: var(--ink); }
+
+  .nav { display: flex; gap: 10px; align-items: center; padding: 16px 24px 20px; border-top: 1px solid var(--line); }
+  button.btn {
+    background: var(--accent); color: #fff; border: 0; border-radius: 8px;
+    padding: 10px 18px; font: 600 15px/1 inherit; cursor: pointer;
+  }
+  button.btn:hover { filter: brightness(1.07); }
+  button.btn:disabled { opacity: .4; cursor: default; }
+  button.btn.ghost { background: transparent; color: var(--mid); border: 1px solid var(--line); }
+  .spacer { flex: 1; }
+  .hint { color: var(--soft); font-size: 13.5px; }
+  .loading { padding: 40px; text-align: center; color: var(--mid); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>Understand MCP</h1>
+    <a class="plain" href="/pipeline">the CI/CD pipeline &rarr;</a>
+    <a class="plain" href="/wire">raw protocol view &rarr;</a>
+  </header>
+  <p class="sub">
+    Four short walkthroughs. Each one runs <b>real</b> calls against the servers on your machine,
+    and explains what happened in plain English.
+  </p>
+
+  <div class="cards" id="cards"></div>
+
+  <div class="stage" id="stage"></div>
+</div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+
+let LESSONS = [], RUN = null, IDX = 0;
+
+// ---------- lesson picker ----------
+async function loadCards() {
+  LESSONS = await (await fetch('/api/lessons')).json();
+  $('#cards').innerHTML = LESSONS.map(l => `
+    <button class="card" data-id="${l.id}" ${l.ready ? '' : 'disabled'}>
+      <div class="hook">${esc(l.hook)}</div>
+      <h3>${esc(l.title)}</h3>
+      <p>${esc(l.summary)}</p>
+      ${l.blocked ? `<div class="blocked">${esc(l.blocked)}</div>` : ''}
+    </button>`).join('');
+  document.querySelectorAll('.card').forEach(c => c.onclick = () => start(c.dataset.id));
+}
+
+// ---------- run ----------
+async function start(id) {
+  document.querySelectorAll('.card').forEach(c => c.classList.toggle('active', c.dataset.id === id));
+  $('#stage').innerHTML = `<div class="panel"><div class="loading">Running real calls against the server…</div></div>`;
+  $('#stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  const r = await fetch('/api/lesson/' + id, { method: 'POST' });
+  const j = await r.json();
+  if (j.error) {
+    $('#stage').innerHTML = `<div class="panel"><div class="loading"><b>Couldn't run this lesson.</b><br>${esc(j.error)}</div></div>`;
+    return;
+  }
+  RUN = j; IDX = 0;
+  renderStage();
+  showStep(0, true);
+}
+
+function renderStage() {
+  $('#stage').innerHTML = `
+    <div class="panel">
+      <div class="diagram">
+        <div class="rail">
+          <div class="node" id="nodeA"><div class="who">Claude</div><div class="what">the client</div></div>
+          <div class="lane"><div class="pkt" id="pkt"></div></div>
+          <div class="node" id="nodeB"><div class="who">${esc(RUN.server)}</div><div class="what">the MCP server</div></div>
+        </div>
+      </div>
+      <div class="steps-bar" id="pips">
+        ${RUN.steps.map((_, i) => `<div class="pip" data-i="${i}"></div>`).join('')}
+      </div>
+      <div id="stepbox"></div>
+      <div class="nav">
+        <button class="btn ghost" id="prev">Back</button>
+        <button class="btn" id="next">Next step</button>
+        <div class="spacer"></div>
+        <span class="hint" id="pos"></span>
+      </div>
+    </div>`;
+  $('#prev').onclick = () => showStep(IDX - 1, false);
+  $('#next').onclick = () => { if (IDX + 1 < RUN.steps.length) showStep(IDX + 1, true); else start(RUN.id); };
+}
+
+// ---------- animation ----------
+function animate(label) {
+  const pkt = $('#pkt'), a = $('#nodeA'), b = $('#nodeB');
+  if (!pkt) return;
+  pkt.className = 'pkt'; pkt.textContent = label; pkt.style.transition = 'none';
+  pkt.style.left = '0%'; pkt.style.opacity = '0';
+  a.classList.add('lit'); b.classList.remove('lit');
+
+  requestAnimationFrame(() => {
+    pkt.style.transition = '';
+    pkt.style.opacity = '1'; pkt.style.left = '100%';           // request travels out
+    setTimeout(() => {
+      a.classList.remove('lit'); b.classList.add('lit');
+      pkt.classList.add('back'); pkt.textContent = 'result';
+      pkt.style.left = '0%';                                     // response comes back
+      setTimeout(() => { b.classList.remove('lit'); a.classList.add('lit'); pkt.style.opacity = '0'; }, 900);
+    }, 950);
+  });
+}
+
+// ---------- one step ----------
+function showStep(i, withAnim) {
+  if (!RUN || i < 0 || i >= RUN.steps.length) return;
+  IDX = i;
+  const s = RUN.steps[i];
+
+  document.querySelectorAll('.pip').forEach(p => p.classList.toggle('done', +p.dataset.i <= i));
+  $('#pos').textContent = `Step ${i + 1} of ${RUN.steps.length}`;
+  $('#prev').disabled = i === 0;
+  $('#next').textContent = i + 1 < RUN.steps.length ? 'Next step' : 'Run it again';
+
+  const method = s.frames.find(f => f.direction === 'out')?.method || 'request';
+  if (withAnim) animate(method);
+
+  $('#stepbox').innerHTML = `
+    <div class="step">
+      <div class="n">STEP ${i + 1}</div>
+      <h2>${esc(s.title)}</h2>
+      <p class="explain">${esc(s.explain)}</p>
+      ${renderResult(s)}
+      ${s.takeaway ? `<div class="takeaway"><b>Takeaway:</b> ${esc(s.takeaway)}</div>` : ''}
+      ${renderFrames(s)}
+    </div>`;
+}
+
+function renderResult(s) {
+  if (s.failed) return `<div class="out"><span class="flag err">could not run</span><pre>${esc(s.failed)}</pre></div>`;
+  const r = s.result || {};
+
+  if (r.kind === 'tools') {
+    return `<div class="out"><div class="out-label">what the server said it can do</div>
+      <table><tr><th>tool</th><th>description it gave Claude</th></tr>
+      ${r.tools.map(t => `<tr><td class="mono">${esc(t.name)}</td><td>${esc(t.description.split('\n')[0])}</td></tr>`).join('')}
+      </table></div>`;
+  }
+
+  if (r.kind === 'tool_result') {
+    // Servers report failure two different ways. Say which one this was —
+    // pretending they're the same would teach the wrong thing.
+    const FLAG = {
+      ok:         ['ok',  'success'],
+      error_flag: ['err', 'refused — flagged with isError'],
+      error_text: ['err', 'refused — sent back as an error message'],
+    }[s.outcome] || ['ok', 'success'];
+    const note = s.outcome === 'ok' ? '' :
+      `<p style="font-size:14px;color:var(--mid);margin:8px 0 0">
+         Either way the <b>message itself arrived normally</b> — nothing crashed,
+         and nothing disconnected. Claude gets to read this and decide what to do next.
+       </p>`;
+    return `<div class="out">
+      <div class="out-label">Claude asked</div>
+      <pre>${esc(r.call.tool)}(${esc(JSON.stringify(r.call.args))})</pre>
+      <div class="out-label" style="margin-top:14px">the server answered <span class="flag ${FLAG[0]}">${esc(FLAG[1])}</span></div>
+      <pre>${esc(r.text || '(no text)')}</pre>
+      ${note}</div>`;
+  }
+
+  if (r.kind === 'resource') {
+    return `<div class="out"><div class="out-label">contents of ${esc(r.uri)}</div>
+      <pre>${esc(r.contents.map(c => c.text).join('\n'))}</pre></div>`;
+  }
+
+  if (r.kind === 'prompt') {
+    return `<div class="out"><div class="out-label">the template it filled in</div>
+      ${r.messages.map(m => `<div class="out-label" style="margin-top:10px">${esc(m.role)}</div><pre>${esc(m.text)}</pre>`).join('')}</div>`;
+  }
+  return '';
+}
+
+function renderFrames(s) {
+  if (!s.frames?.length) return '';
+  return `<details>
+    <summary>Show the actual messages that went over the wire (${s.frames.length})</summary>
+    ${s.frames.map(f => `<div class="frame-line">${f.direction === 'out' ? '&rarr;' : '&larr;'} <b>${esc(f.method)}</b></div>`).join('')}
+    <pre style="margin-top:8px">${esc(JSON.stringify(s.frames.map(f => f.payload), null, 2))}</pre>
+  </details>`;
+}
+
+loadCards();
+</script>
+</body>
+</html>

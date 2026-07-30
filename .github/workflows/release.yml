@@ -1,0 +1,104 @@
+# The CD half: what happens when you decide something is ready to ship.
+#
+# CI answers "is this change good?" and runs constantly. CD answers "make this
+# version available to others" and runs when a human tags a release:
+#
+#   git tag v0.1.0
+#   git push origin v0.1.0
+#
+# The trigger is the difference that matters. Nothing here fires on a merge --
+# tagging is the deliberate act, and the tag is what gets built. That is why
+# both jobs check out the tag rather than a branch: the artefact you publish
+# and the commit you tagged are provably the same code.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read # widened per-job, only where needed
+
+jobs:
+  # Re-run the gates against the tagged commit. A tag can point at a commit
+  # that never went through a pull request, so "it passed CI on main" is not
+  # the same statement as "this tag is good".
+  verify:
+    name: Verify the tagged commit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v9
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --group dev --locked
+      - run: uv run ruff check .
+      - run: uv run pytest -q
+
+  wheel:
+    name: Publish the wheel
+    runs-on: ubuntu-latest
+    needs: [verify]
+    permissions:
+      contents: write # required to create the GitHub Release
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v9
+      - run: uv build
+
+      # `gh` is preinstalled on GitHub runners and authenticates from
+      # GITHUB_TOKEN. Preferring it to a third-party release action is a
+      # supply-chain choice: every `uses:` you add is code from someone else
+      # running with your token.
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" dist/* \
+            --title "${{ github.ref_name }}" \
+            --generate-notes
+
+  image:
+    name: Publish the Postgres image
+    runs-on: ubuntu-latest
+    needs: [verify]
+    permissions:
+      contents: read
+      packages: write # required to push to GHCR
+    # Naming an environment gives you a place to require manual approval
+    # (Settings -> Environments -> add required reviewers) and to scope
+    # secrets to deployments. Without reviewers configured it runs straight
+    # through, so this is a hook you grow into, not overhead.
+    environment: release
+    steps:
+      - uses: actions/checkout@v7
+
+      # GHCR rejects uppercase in image names, and repository owners can have
+      # capitals. ${VAR,,} lowercases it.
+      - name: Work out the image name
+        id: name
+        shell: bash
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}/postgres" >> "$GITHUB_OUTPUT"
+
+      # No secret needed: GITHUB_TOKEN is minted per run, scoped to this
+      # repository, and expires when the job ends.
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: ./infra/postgres
+          push: true
+          tags: |
+            ${{ steps.name.outputs.image }}:${{ github.ref_name }}
+            ${{ steps.name.outputs.image }}:latest
+          # Layer cache stored in GitHub Actions cache: the apt install of
+          # hypopg is the slow part and rarely changes.
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

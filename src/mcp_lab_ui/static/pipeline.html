@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>The pipeline — and what Claude does in it</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --card: #ffffff; --ink: #1b1b19; --mid: #5c5c56; --soft: #8a8a82;
+    --line: #e2e2dc; --accent: #2f6fdb; --accent-soft: #eaf1fd;
+    --good: #1a7f4b; --good-soft: #e8f6ee; --warn: #b4520a; --warn-soft: #fdf0e4;
+    --bad: #b3261e; --bad-soft: #fdeceb;
+    --claude: #7b4bd6; --claude-soft: #f2ecfd;
+    --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.65 -apple-system, "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 28px 22px 90px; }
+
+  header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; }
+  h1 { font-size: 25px; margin: 0; letter-spacing: -.3px; }
+  .sub { color: var(--mid); font-size: 15px; margin: 0 0 8px; max-width: 74ch; }
+  a.plain { color: var(--accent); text-decoration: none; font-size: 14px; }
+  a.plain:hover { text-decoration: underline; }
+
+  h2.sec { font-size: 19px; margin: 38px 0 4px; letter-spacing: -.2px; }
+  p.secsub { color: var(--mid); font-size: 14.5px; margin: 0 0 16px; max-width: 76ch; }
+
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+
+  /* ---------- the CI rail ---------- */
+  .rail { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
+  .stage { flex: 1 1 200px; }
+  .stage .box {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 14px 15px; height: 100%; display: flex; flex-direction: column; gap: 8px;
+  }
+  .stage .box.ok { border-color: var(--good); background: var(--good-soft); }
+  .stage .box.bad { border-color: var(--bad); background: var(--bad-soft); }
+  .stage h3 { margin: 0; font-size: 15.5px; letter-spacing: -.15px; }
+  .stage .note { font-size: 13px; color: var(--mid); line-height: 1.5; flex: 1; }
+  .stage .needs { font-size: 12.5px; color: var(--warn); }
+
+  button.run {
+    align-self: flex-start; background: var(--accent); color: #fff; border: 0; border-radius: 7px;
+    padding: 7px 13px; font: 600 13.5px/1 inherit; cursor: pointer;
+  }
+  button.run:hover { filter: brightness(1.07); }
+  button.run:disabled { opacity: .45; cursor: default; }
+  button.run.ghost { background: transparent; color: var(--mid); border: 1px solid var(--line); }
+
+  .verdict { font-size: 13px; font-weight: 650; }
+  .verdict.ok { color: var(--good); }
+  .verdict.bad { color: var(--bad); }
+
+  /* ---------- claude cards ---------- */
+  .ccard { border-left: 4px solid var(--claude); margin-bottom: 16px; }
+  .ccard .top { padding: 18px 22px 14px; }
+  .ccard h3 { margin: 0 0 3px; font-size: 18.5px; letter-spacing: -.25px; }
+  .ccard .file { font-family: var(--mono); font-size: 12.5px; color: var(--soft); }
+  .ccard .head { font-size: 15.5px; color: var(--ink); margin: 8px 0 0; }
+  .ccard .why { font-size: 14.5px; color: var(--mid); margin: 8px 0 0; max-width: 78ch; }
+
+  .meta { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 0; }
+  .chip {
+    font-family: var(--mono); font-size: 12px; background: #f4f4f1; border: 1px solid var(--line);
+    border-radius: 20px; padding: 3px 10px; color: var(--mid);
+  }
+  .chip.mode { background: var(--claude-soft); border-color: #ddd0f7; color: var(--claude); font-weight: 650; }
+
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border-top: 1px solid var(--line); }
+  .cols > div { padding: 16px 22px 20px; }
+  .cols > div + div { border-left: 1px solid var(--line); }
+  .cols h4 {
+    margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .07em;
+    color: var(--soft); font-weight: 700;
+  }
+  .cols ul { margin: 0; padding-left: 18px; }
+  .cols li { font-size: 14.5px; margin-bottom: 7px; line-height: 1.5; }
+  .cols .can li::marker { color: var(--good); }
+  .cols .cant li::marker { color: var(--bad); }
+
+  .args { border-top: 1px solid var(--line); padding: 16px 22px 20px; }
+
+  pre {
+    background: #fbfbf9; border: 1px solid var(--line); border-radius: 8px; padding: 11px 12px;
+    font-family: var(--mono); font-size: 12.5px; overflow-x: auto; margin: 0;
+    white-space: pre-wrap; word-break: break-word; line-height: 1.55;
+  }
+  code { font-family: var(--mono); font-size: 13px; background: #f2f2ee; padding: 1px 5px; border-radius: 4px; }
+
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--soft); font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; }
+  td.mono { font-family: var(--mono); font-size: 12.5px; color: var(--mid); white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+
+  .plain-row { padding: 16px 20px; }
+  .plain-row + .plain-row { border-top: 1px solid var(--line); }
+  .plain-row h3 { margin: 0 0 3px; font-size: 16px; }
+  .plain-row .file { font-family: var(--mono); font-size: 12.5px; color: var(--soft); }
+  .plain-row p { margin: 6px 0 0; font-size: 14.5px; color: var(--mid); max-width: 80ch; }
+
+  details { margin-top: 12px; }
+  summary { cursor: pointer; color: var(--accent); font-size: 13.5px; user-select: none; }
+  details[open] summary { margin-bottom: 8px; }
+
+  .callout {
+    background: var(--warn-soft); border-left: 4px solid var(--warn);
+    padding: 13px 16px; border-radius: 0 8px 8px 0; font-size: 14.5px; margin: 16px 0 0; max-width: 82ch;
+  }
+  .callout b { color: var(--warn); }
+  .loading { padding: 44px; text-align: center; color: var(--mid); }
+
+  @media (max-width: 720px) { .cols { grid-template-columns: 1fr; } .cols > div + div { border-left: 0; border-top: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>The pipeline</h1>
+    <a class="plain" href="/">&larr; understand MCP</a>
+    <a class="plain" href="/wire">raw protocol view &rarr;</a>
+  </header>
+  <p class="sub">
+    What runs when you push, and exactly where Claude fits into it. Everything below is read
+    out of <code>.github/workflows/</code> as you load the page &mdash; the flags, permissions
+    and triggers are the real ones, not a description of them.
+  </p>
+
+  <div id="body"><div class="panel"><div class="loading">Reading the workflows…</div></div></div>
+</div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const perms = (p) => Object.entries(p || {}).map(([k, v]) => `${k}: ${v}`);
+
+let DATA = null;
+
+async function load() {
+  DATA = await (await fetch('/api/pipeline')).json();
+  render();
+}
+
+function ciRail() {
+  const ci = DATA.workflows.find(w => w.file === 'ci.yml');
+  if (!ci) return '';
+  const runnable = ci.jobs.filter(j => j.check);
+  return `
+    <h2 class="sec">1 &nbsp;What runs on every push &mdash; no Claude involved</h2>
+    <p class="secsub">
+      Ordinary automation, and the bulk of any pipeline. Press <b>run</b> on any stage to execute
+      its local equivalent right now and watch it pass or fail. This is the part people mean by
+      &ldquo;CI&rdquo;; Claude sits <i>alongside</i> it, not inside it.
+    </p>
+    <div class="rail">
+      ${runnable.map((j, i) => `
+        <div class="stage">
+          <div class="box" id="box-${j.check}">
+            <h3>${i + 1}. ${esc(j.name)}</h3>
+            <div class="note">${esc(j.note || '')}</div>
+            ${j.needs_env ? `<div class="needs">needs: ${esc(j.needs_env)}</div>` : ''}
+            <button class="run" data-check="${j.check}">run it now</button>
+            <div class="verdict" id="v-${j.check}"></div>
+          </div>
+        </div>`).join('')}
+    </div>
+    <div id="out"></div>`;
+}
+
+function claudeCard(w) {
+  return `
+    <div class="panel ccard">
+      <div class="top">
+        <h3>${esc(w.name)}</h3>
+        <div class="file">${esc(w.file)}</div>
+        <p class="head">${esc(w.headline)}</p>
+        <p class="why">${esc(w.why)}</p>
+        <div class="meta">
+          <span class="chip mode">${esc(w.mode)} mode</span>
+          ${w.triggers.map(t => `<span class="chip">on ${esc(t)}</span>`).join('')}
+          ${perms(w.permissions).map(p => `<span class="chip">${esc(p)}</span>`).join('')}
+        </div>
+        <p class="why"><b>Why that mode:</b> ${esc(w.mode_why)}</p>
+      </div>
+      <div class="cols">
+        <div>
+          <h4>What Claude does here</h4>
+          <ul class="can">${w.does.map(d => `<li>${esc(d)}</li>`).join('')}</ul>
+        </div>
+        <div>
+          <h4>What it cannot do</h4>
+          <ul class="cant">${w.cannot.map(d => `<li>${esc(d)}</li>`).join('')}</ul>
+        </div>
+      </div>
+      <div class="args">
+        <h4 style="margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--soft);font-weight:700;">
+          The flags that enforce it &mdash; read from ${esc(w.file)}
+        </h4>
+        <pre>${esc(w.claude_args.join('\n')) || '(none)'}</pre>
+      </div>
+    </div>`;
+}
+
+function claudeSection() {
+  const cs = DATA.workflows.filter(w => w.kind === 'claude');
+  return `
+    <h2 class="sec">2 &nbsp;Where Claude fits</h2>
+    <p class="secsub">
+      Two jobs, same action, opposite trigger philosophy. The difference between them is one
+      input: supply <code>prompt:</code> and it runs immediately; leave it out and it waits to
+      be mentioned.
+    </p>
+    ${cs.map(claudeCard).join('')}
+    <div class="callout">
+      <b>The thing to take away.</b> Interactively, the permission prompt is your safety net &mdash;
+      you see a command and say no. In CI there is no prompt, and the agent holds a token that can
+      write to your repository. The allow/deny rules above stop being convenience settings and
+      <i>become</i> the security model. Anything you don't deny, it can do, unattended.
+    </div>`;
+}
+
+function restSection() {
+  const rest = DATA.workflows.filter(w => w.kind !== 'claude' && w.file !== 'ci.yml');
+  return `
+    <h2 class="sec">3 &nbsp;The rest of the pipeline</h2>
+    <p class="secsub">Also plain automation. Different triggers, different reasons.</p>
+    <div class="panel">
+      ${rest.map(w => `
+        <div class="plain-row">
+          <h3>${esc(w.name)}</h3>
+          <div class="file">${esc(w.file)} &mdash; on ${w.triggers.map(esc).join(', ')}</div>
+          <p><b>${esc(w.headline)}</b> ${esc(w.why)}</p>
+        </div>`).join('')}
+    </div>`;
+}
+
+function ideasSection() {
+  return `
+    <h2 class="sec">4 &nbsp;Not wired up &mdash; but this is the shape of it</h2>
+    <p class="secsub">
+      Nothing below exists in this repository. It is here so the boundary between
+      <i>what runs</i> and <i>what is possible</i> stays visible.
+    </p>
+    <div class="panel">
+      <table>
+        <tr><th>Job</th><th>Trigger</th><th>What Claude would do</th></tr>
+        ${DATA.ideas.map(i => `
+          <tr>
+            <td><b>${esc(i.title)}</b></td>
+            <td class="mono">${esc(i.trigger)}</td>
+            <td>${esc(i.what)}</td>
+          </tr>`).join('')}
+      </table>
+    </div>
+    <div class="callout" style="background:var(--accent-soft);border-color:var(--accent);">
+      <b>None of this has ever run.</b> This repository has no commits and no GitHub remote, so
+      GitHub has never executed a single one of these workflows. The YAML is real and the local
+      checks above genuinely run &mdash; but run history, logs and artifacts only exist once the
+      code is pushed, and they live in the repository's <b>Actions</b> tab, not here.
+      <code>docs/CICD.md</code> opens with the commands that change that.
+    </div>`;
+}
+
+function render() {
+  $('#body').innerHTML = ciRail() + claudeSection() + restSection() + ideasSection();
+  document.querySelectorAll('button.run').forEach(b => b.onclick = () => runCheck(b));
+}
+
+async function runCheck(btn) {
+  const id = btn.dataset.check;
+  const box = $('#box-' + id), verdict = $('#v-' + id);
+  btn.disabled = true; btn.textContent = 'running…';
+  box.classList.remove('ok', 'bad');
+  verdict.textContent = '';
+
+  let r;
+  try {
+    r = await (await fetch('/api/pipeline/run/' + id, { method: 'POST' })).json();
+  } catch (e) {
+    r = { ok: false, output: String(e), exit_code: -1, command: '', ci_command: '' };
+  }
+
+  btn.disabled = false; btn.textContent = 'run again';
+  box.classList.add(r.ok ? 'ok' : 'bad');
+  verdict.className = 'verdict ' + (r.ok ? 'ok' : 'bad');
+  verdict.textContent = r.ok ? '✓ passed' : `✗ failed (exit ${r.exit_code})`;
+
+  $('#out').innerHTML = `
+    <div class="panel" style="margin-top:14px;padding:18px 20px 20px;">
+      <h4 style="margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--soft);font-weight:700;">
+        ${esc(id)} &mdash; ${r.ok ? 'passed' : 'failed'}
+      </h4>
+      <pre>${esc(r.output)}</pre>
+      ${r.ok && r.stderr ? `
+        <details>
+          <summary>server logs (stderr) — noisy, and not a failure</summary>
+          <pre>${esc(r.stderr)}</pre>
+        </details>` : ''}
+      <details open>
+        <summary>what CI runs, versus what just ran here</summary>
+        <table>
+          <tr><th>In CI</th><td class="mono">${esc(r.ci_command)}</td></tr>
+          <tr><th>Just now</th><td class="mono">${esc(r.command)}</td></tr>
+        </table>
+        <p style="font-size:13.5px;color:var(--mid);margin:10px 0 0;">
+          Not identical on purpose. CI starts from a clean checkout and runs
+          <code>uv sync --locked</code> first; here we skip the sync, because the dashboard you
+          are reading this in is holding the virtualenv open. That gap between &ldquo;works on my
+          machine&rdquo; and &ldquo;works in CI&rdquo; is the reason CI exists.
+        </p>
+      </details>
+    </div>`;
+  $('#out').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+load();
+</script>
+</body>
+</html>

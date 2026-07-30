@@ -1,0 +1,45 @@
+# Local Postgres for the MCP lab.
+#
+# Bound to 127.0.0.1 only -- this database is reachable from your machine and
+# nothing else. Do not change that to 0.0.0.0 without meaning it.
+#
+#   docker compose up -d      start
+#   docker compose down       stop (data survives, it's in a named volume)
+#   docker compose down -v    stop and DESTROY the data
+
+services:
+  postgres:
+    # Built locally so hypopg is available -- see infra/postgres/Dockerfile.
+    build:
+      context: ./infra/postgres
+    image: mcp-lab-postgres:17
+    container_name: mcp-postgres
+    restart: unless-stopped
+    # pg_stat_statements must be preloaded at server start; CREATE EXTENSION
+    # alone won't activate it.
+    command: >
+      postgres -c shared_preload_libraries=pg_stat_statements
+               -c pg_stat_statements.track=all
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mcp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-mcplab}
+      # Consumed by init/02-readonly-role.sql to create the read-only role the
+      # MCP server logs in as.
+      MCP_RO_PASSWORD: ${MCP_RO_PASSWORD:?set MCP_RO_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Files here run once, only when the volume is first created.
+      # To re-seed after editing: docker compose down -v && docker compose up -d
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mcp} -d ${POSTGRES_DB:-mcplab}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
+    name: mcp-lab-pgdata

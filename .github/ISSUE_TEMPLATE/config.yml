@@ -1,0 +1,20 @@
+# Keep blank issues available. Not every report fits a form, and a rigid
+# template that turns people away costs more than it saves.
+blank_issues_enabled: true
+
+contact_links:
+  - name: MCP specification
+    url: https://modelcontextprotocol.io
+    about: For questions about the protocol itself rather than this repository.
+
+  - name: Python MCP SDK
+    url: https://github.com/modelcontextprotocol/python-sdk
+    about: For bugs in the `mcp` package or FastMCP, which this project only uses.
+
+  - name: Claude Code documentation
+    url: https://docs.claude.com/en/docs/claude-code
+    about: For questions about Claude Code itself — MCP config, subagents, permissions.
+
+  - name: Security reports
+    url: https://github.com/nikhilpatil79/mcp-lab/security/advisories/new
+    about: Report something sensitive privately instead of in a public issue.

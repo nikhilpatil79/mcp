@@ -1,0 +1,71 @@
+# Claude Code, running as a job instead of in your terminal.
+#
+# Mention @claude in an issue or a pull request comment and this fires. Same
+# agent, same CLAUDE.md, same .claude/ directory -- the difference is that
+# there is nobody sitting there to approve a tool call.
+#
+# That is the whole architectural point of this file. Interactively, the
+# permission prompt is your safety net. In CI the net is gone, so the
+# allow/deny rules in `claude_args` ARE the security model. Anything you do
+# not deny, it can do, unattended, with a write-capable GitHub token.
+#
+# Inert until you add an ANTHROPIC_API_KEY repository secret
+# (Settings -> Secrets and variables -> Actions). Until then every step skips.
+
+name: Claude
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+  issues:
+    types: [opened, assigned]
+
+# Scoped to what an agent replying to a comment needs, and no more.
+permissions:
+  contents: write # so it can push a branch when asked to fix something
+  pull-requests: write # post review comments, open PRs
+  issues: write # reply on issues
+  id-token: write # OIDC, used by the action for provenance
+
+jobs:
+  claude:
+    # Cheap guard: skip the whole job unless someone actually said @claude.
+    # Without it every comment on the repository starts a runner.
+    if: |
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
+      (github.event_name == 'issues' && contains(github.event.issue.body, '@claude'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - name: Explain the skip
+        if: env.ANTHROPIC_API_KEY == ''
+        run: |
+          echo "### Claude is not configured" >> "$GITHUB_STEP_SUMMARY"
+          echo "Add an \`ANTHROPIC_API_KEY\` repository secret to enable it." >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@v7
+        if: env.ANTHROPIC_API_KEY != ''
+        with:
+          # Full history, so it can read the log rather than guess at it.
+          fetch-depth: 0
+
+      - uses: anthropics/claude-code-action@v1
+        if: env.ANTHROPIC_API_KEY != ''
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # No `prompt:` here on purpose. Omit it for comment events and the
+          # action runs in interactive mode: the comment itself becomes the
+          # instruction. Supplying a prompt would switch it to automation
+          # mode and ignore what the person actually asked.
+          claude_args: |
+            --max-turns 20
+            --model claude-sonnet-5
+            --disallowedTools "Bash(rm *),Bash(git push --force *),Bash(docker *)"

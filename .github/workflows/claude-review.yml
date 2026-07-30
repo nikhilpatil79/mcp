@@ -1,0 +1,74 @@
+# An automatic review on every pull request -- nobody has to ask for it.
+#
+# The contrast with claude.yml is the lesson:
+#
+#   claude.yml         event: a comment       mode: interactive  (no prompt)
+#   claude-review.yml  event: a PR opening    mode: automation   (prompt given)
+#
+# Supplying `prompt:` is what flips the action from "wait to be mentioned" to
+# "run this now". Same action, same key, opposite trigger philosophy.
+#
+# A reviewer must not be able to rewrite the thing it is reviewing, so this one
+# denies every mutating tool and takes a read-only `contents` permission. The
+# action can still post its review -- that comes from `pull-requests: write`,
+# not from a file-editing tool.
+#
+# Inert until an ANTHROPIC_API_KEY repository secret exists.
+
+name: Claude review
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+permissions:
+  contents: read # it reads the diff; it does not get to change it
+  pull-requests: write # ...but it does get to say what it thinks
+
+# One review per PR. A new push cancels the review of the previous commit,
+# which is both cheaper and less confusing than three stale reviews.
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+        if: env.ANTHROPIC_API_KEY != ''
+        with:
+          fetch-depth: 0 # needs the base commit to diff against
+
+      - uses: anthropics/claude-code-action@v1
+        if: env.ANTHROPIC_API_KEY != ''
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Specific beats thorough. "Review this PR" produces a wall of
+          # generic advice; naming the failure modes that actually matter in
+          # this repository produces comments worth reading.
+          prompt: |
+            Review this pull request. This repository is a teaching MCP workspace,
+            so correctness and clarity both count as correctness.
+
+            Focus on, in order:
+            1. Does it weaken a security boundary? Specifically: the read-only
+               Postgres role in infra/postgres/init/02-readonly-role.sql, the
+               --access-mode=restricted and --read-only flags in .mcp.json, the
+               subagent tool allowlists in .claude/agents/, and the 127.0.0.1
+               bind in src/mcp_lab_ui/app.py. Any of these loosening is a
+               blocking comment.
+            2. Does it commit a secret? .env must never appear in the diff.
+            3. Do the explanatory comments still match the code? A stale comment
+               in this repository is a bug, because the comments are the product.
+            4. Ordinary correctness: error handling, async lifetimes, resource
+               cleanup.
+
+            Be brief. Say nothing rather than say something obvious.
+          claude_args: |
+            --max-turns 15
+            --model claude-sonnet-5
+            --disallowedTools "Edit,Write,NotebookEdit,Bash"

@@ -1,0 +1,101 @@
+[project]
+name = "mcp-lab"
+version = "0.1.0"
+description = "A teaching MCP server (FastMCP) plus a live protocol dashboard, built to learn MCP concepts from."
+readme = "README.md"
+requires-python = ">=3.13"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "mcp-lab contributors" }]
+keywords = [
+    "mcp",
+    "model-context-protocol",
+    "fastmcp",
+    "claude",
+    "claude-code",
+    "json-rpc",
+    "teaching",
+]
+# Not published to PyPI -- release.yml attaches the wheel to a GitHub Release.
+# The classifiers are still worth setting: they are what `pip show` and any
+# index you later publish to read to describe the package.
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Education",
+    # No "License :: OSI Approved ::" classifier on purpose. The `license = "MIT"`
+    # field above emits a PEP 639 License-Expression, and the two together are
+    # now rejected by PyPI as contradictory metadata.
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: Education",
+]
+dependencies = [
+    # Upper bound is deliberate. mcp 2.0 removed `mcp.server.fastmcp`, which
+    # server.py imports. Without the ceiling a future `uv lock` would resolve
+    # 2.x and the server would stop importing.
+    "mcp[cli]>=1.28.1,<2",
+    # The dashboard. These already arrive transitively with mcp, but the app
+    # imports them directly so they're declared directly.
+    "starlette>=0.47",
+    "uvicorn>=0.35",
+    "sse-starlette>=2.1",
+    # The pipeline page parses .github/workflows/*.yml at request time rather
+    # than restating it, so the page can't drift from the YAML.
+    "pyyaml>=6.0",
+]
+
+[project.urls]
+# Forking to publish your own copy? See "Publishing your own copy" in
+# CONTRIBUTING.md for the one command that rewrites these.
+Homepage = "https://github.com/nikhilpatil79/mcp-lab"
+Repository = "https://github.com/nikhilpatil79/mcp-lab"
+Issues = "https://github.com/nikhilpatil79/mcp-lab/issues"
+Changelog = "https://github.com/nikhilpatil79/mcp-lab/blob/main/CHANGELOG.md"
+
+[project.scripts]
+notes-server = "notes_server.__main__:main"
+mcp-lab-ui = "mcp_lab_ui.app:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    # CI runs these too. Pinned as a range so `uv sync` is reproducible enough
+    # for the lint job to mean the same thing locally and on the runner.
+    "ruff>=0.14",
+    # The integration job talks to the running dashboard over HTTP.
+    "httpx>=0.28",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/notes_server", "src/mcp_lab_ui"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+# Deliberately modest. A teaching repo that fails CI on stylistic trivia
+# teaches people to ignore CI.
+select = [
+    "E",    # pycodestyle errors
+    "F",    # pyflakes -- real bugs: unused names, undefined names
+    "I",    # import ordering
+    "UP",   # pyupgrade -- don't let the code drift behind the Python version
+    "B",    # bugbear -- mutable defaults, silent except, and friends
+]
+ignore = [
+    "E501",  # line length: the comments here are prose and wrap for readability
+]

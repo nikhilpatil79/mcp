@@ -1,0 +1,44 @@
+name: Unclear explanation
+description: A comment, doc, or lesson is wrong, stale, or hard to follow
+labels: [documentation]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is a teaching repository, so **an explanation that misleads is a
+        bug of the same severity as broken code.** Please do file these.
+
+  - type: input
+    id: location
+    attributes:
+      label: Where
+      description: File and line, or the lesson/page name.
+      placeholder: src/notes_server/server.py:213, or "Lesson 3 on the /learn page"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of problem
+      options:
+        - It is factually wrong about MCP
+        - It no longer matches the code (stale)
+        - It is correct but confusing
+        - It is missing something important
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong with it
+      description: If it is factually wrong, a link to the MCP spec or SDK source helps a lot.
+    validations:
+      required: true
+
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: What would be clearer
+      description: Optional. A rough rewrite is welcome, it does not need to be polished.

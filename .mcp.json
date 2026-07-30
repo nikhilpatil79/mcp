@@ -1,0 +1,50 @@
+{
+  "mcpServers": {
+    "notes": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "${MCP_LAB_ROOT:-.}",
+        "python",
+        "-m",
+        "notes_server"
+      ]
+    },
+
+    "postgres": {
+      "command": "uvx",
+      "args": [
+        "--with",
+        "mcp<2",
+        "--from",
+        "postgres-mcp",
+        "postgres-mcp",
+        "--access-mode=restricted",
+        "postgresql://mcp_ro:${MCP_RO_PASSWORD}@127.0.0.1:5432/mcplab"
+      ]
+    },
+
+    "github": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "-e",
+        "GITHUB_PERSONAL_ACCESS_TOKEN",
+        "ghcr.io/github/github-mcp-server",
+        "stdio",
+        "--read-only"
+      ],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_PERSONAL_ACCESS_TOKEN}"
+      }
+    },
+
+    "docker": {
+      "command": "uvx",
+      "args": ["--from", "mcp-server-docker", "mcp-server-docker"]
+    }
+  }
+}

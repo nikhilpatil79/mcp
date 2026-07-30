@@ -1,0 +1,81 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before filing: if a server shows as `failed` in `/mcp`, run
+        `uv run python scripts/drive_servers.py` first. It connects as a real
+        MCP client and prints the actual error, which `/mcp` does not.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Include the actual error output, not a paraphrase of it.
+      placeholder: |
+        I ran `uv run mcp-lab-ui` and the postgres server showed "failed" with...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected instead
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: The exact commands, in order, starting from a fresh clone if you can.
+      placeholder: |
+        1. uv sync --group dev
+        2. ./scripts/setup-env.sh
+        3. docker compose up -d --wait
+        4. uv run mcp-lab-ui
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part
+      options:
+        - notes server (src/notes_server/)
+        - dashboard / lessons (src/mcp_lab_ui/)
+        - a connected server (postgres / github / docker)
+        - CI/CD workflows
+        - docs or code comments
+        - setup scripts
+        - not sure
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: Windows 11 / macOS 15 / Ubuntu 24.04
+    validations:
+      required: true
+
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: Output of `uv --version` and `uv run python -V`.
+      render: shell
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: "`uv run pytest -q` passes on my checkout"
+        - label: "I have not pasted any real credentials into this issue"
+          required: true

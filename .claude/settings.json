@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "permissions": {
+    "allow": [
+      "mcp__docker__list_containers",
+      "mcp__docker__list_images",
+      "mcp__docker__list_networks",
+      "mcp__docker__list_volumes",
+      "mcp__docker__fetch_container_logs",
+
+      "mcp__postgres__list_schemas",
+      "mcp__postgres__list_objects",
+      "mcp__postgres__get_object_details",
+      "mcp__postgres__execute_sql",
+      "mcp__postgres__explain_query",
+      "mcp__postgres__analyze_db_health",
+      "mcp__postgres__analyze_query_indexes",
+      "mcp__postgres__analyze_workload_indexes",
+      "mcp__postgres__get_top_queries",
+
+      "mcp__notes__search_notes",
+      "mcp__notes__add_note",
+      "mcp__notes__retag_notes"
+    ],
+    "ask": [
+      "mcp__docker__create_container",
+      "mcp__docker__run_container",
+      "mcp__docker__recreate_container",
+      "mcp__docker__start_container",
+      "mcp__docker__stop_container",
+      "mcp__docker__remove_container",
+      "mcp__docker__pull_image",
+      "mcp__docker__push_image",
+      "mcp__docker__build_image",
+      "mcp__docker__remove_image",
+      "mcp__docker__create_network",
+      "mcp__docker__remove_network",
+      "mcp__docker__create_volume",
+      "mcp__docker__remove_volume",
+
+      "mcp__notes__delete_note"
+    ]
+  }
+}
