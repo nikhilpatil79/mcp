@@ -44,5 +44,5 @@ git push origin v0.1.0
 Initial version: the teaching MCP server, the protocol dashboard with guided
 lessons, four connected MCP servers, two subagents, and the CI/CD pipeline.
 
-[Unreleased]: https://github.com/nikhilpatil79/mcp-lab/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/nikhilpatil79/mcp-lab/releases/tag/v0.1.0
+[Unreleased]: https://github.com/nikhilpatil79/mcp/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/nikhilpatil79/mcp/releases/tag/v0.1.0

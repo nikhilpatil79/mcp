@@ -4,7 +4,7 @@ Every command here is run by you, one at a time, no scripts. Run them from the
 project root:
 
 ```bash
-cd mcp-lab       # wherever you cloned it
+cd mcp       # wherever you cloned it
 ```
 
 ---
@@ -126,7 +126,7 @@ Three pages, linked from each other's header:
 In a **second** terminal window (leave the app running in the first):
 
 ```bash
-cd mcp-lab       # wherever you cloned it
+cd mcp       # wherever you cloned it
 uv run python scripts/drive_servers.py
 ```
 
@@ -217,7 +217,7 @@ docker ps -aq --filter ancestor=crystaldba/postgres-mcp | ForEach-Object { docke
 ## The short version
 
 ```bash
-cd mcp-lab                    # wherever you cloned it
+cd mcp                    # wherever you cloned it
 docker compose up -d          # 1. database
 uv run mcp-lab-ui             # 2. backend + UI  (Ctrl-C to stop)
                               # 3. browser opens at http://127.0.0.1:8765

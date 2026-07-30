@@ -50,10 +50,10 @@ dependencies = [
 [project.urls]
 # Forking to publish your own copy? See "Publishing your own copy" in
 # CONTRIBUTING.md for the one command that rewrites these.
-Homepage = "https://github.com/nikhilpatil79/mcp-lab"
-Repository = "https://github.com/nikhilpatil79/mcp-lab"
-Issues = "https://github.com/nikhilpatil79/mcp-lab/issues"
-Changelog = "https://github.com/nikhilpatil79/mcp-lab/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/nikhilpatil79/mcp"
+Repository = "https://github.com/nikhilpatil79/mcp"
+Issues = "https://github.com/nikhilpatil79/mcp/issues"
+Changelog = "https://github.com/nikhilpatil79/mcp/blob/main/CHANGELOG.md"
 
 [project.scripts]
 notes-server = "notes_server.__main__:main"

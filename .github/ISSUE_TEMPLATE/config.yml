@@ -16,5 +16,5 @@ contact_links:
     about: For questions about Claude Code itself — MCP config, subagents, permissions.
 
   - name: Security reports
-    url: https://github.com/nikhilpatil79/mcp-lab/security/advisories/new
+    url: https://github.com/nikhilpatil79/mcp/security/advisories/new
     about: Report something sensitive privately instead of in a public issue.
