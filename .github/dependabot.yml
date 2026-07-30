@@ -25,6 +25,19 @@ updates:
     groups:
       dev-dependencies:
         dependency-type: development
+    ignore:
+      # Do not offer mcp 2.x. This is not caution about upgrading -- it is a
+      # known-incompatible major: mcp 2.0 deleted `mcp.server.fastmcp`, which
+      # src/notes_server/server.py imports, so the package does not import at
+      # all under it. The `<2` ceiling in pyproject.toml is the real guard;
+      # without this block Dependabot proposes removing that ceiling every week
+      # and someone eventually merges it.
+      #
+      # Migrating means rewriting server.py against the 2.x server API. That is
+      # a deliberate piece of work, not a dependency bump, so it should arrive
+      # as a human-authored pull request.
+      - dependency-name: mcp
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
     directory: /infra/postgres
