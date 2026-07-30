@@ -37,8 +37,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Pinned to an exact version, unlike the other actions here, which use a
+      # moving major tag. astral-sh stopped publishing major aliases after v7 --
+      # there is no `v8` or `v9` tag, only `v8.3.2`, `v9.0.0` and so on. Writing
+      # `@v9` resolves to nothing and every job using it dies in about two
+      # seconds with "unable to find version", before a single line of your code
+      # runs. Dependabot keeps this current; see .github/dependabot.yml.
       - name: Install uv
-        uses: astral-sh/setup-uv@v9
+        uses: astral-sh/setup-uv@v9.0.0
         with:
           enable-cache: true
           cache-dependency-glob: uv.lock
@@ -70,7 +76,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v9
+        uses: astral-sh/setup-uv@v9.0.0
         with:
           enable-cache: true
           cache-dependency-glob: uv.lock
@@ -99,15 +105,16 @@ jobs:
       # runnable on a fork, where secrets are not available.
       POSTGRES_PASSWORD: ci-postgres-not-a-secret
       MCP_RO_PASSWORD: ci-readonly-not-a-secret
-      # .mcp.json points the notes server at a Windows path by default. These
-      # override it so the same config file works on a Linux runner.
+      # .mcp.json defaults to ${MCP_LAB_ROOT:-.}, which is correct when the MCP
+      # client's working directory is the project root. Set explicitly here
+      # because a workflow step's cwd is not something to leave to assumption.
       MCP_LAB_ROOT: ${{ github.workspace }}
       NOTES_DB_PATH: ${{ github.workspace }}/notes.json
     steps:
       - uses: actions/checkout@v7
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v9
+        uses: astral-sh/setup-uv@v9.0.0
         with:
           enable-cache: true
           cache-dependency-glob: uv.lock
@@ -155,7 +162,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v9
+        uses: astral-sh/setup-uv@v9.0.0
 
       - run: uv build
 
