@@ -30,7 +30,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v9
+      # Exact version, not a major tag -- astral-sh publishes no `v9` alias.
+      # ci.yml explains why at length.
+      - uses: astral-sh/setup-uv@v9.0.0
         with:
           enable-cache: true
           cache-dependency-glob: uv.lock
@@ -46,7 +48,7 @@ jobs:
       contents: write # required to create the GitHub Release
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v9
+      - uses: astral-sh/setup-uv@v9.0.0
       - run: uv build
 
       # `gh` is preinstalled on GitHub runners and authenticates from
