@@ -7,7 +7,7 @@
 #                          without actually building it.
 #   pg_stat_statements  -- ships with postgres but must be preloaded (see the
 #                          `command:` in docker-compose.yml) and then CREATEd.
-FROM postgres:17
+FROM postgres:18
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends postgresql-17-hypopg \
