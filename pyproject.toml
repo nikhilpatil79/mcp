@@ -41,7 +41,7 @@ dependencies = [
     # imports them directly so they're declared directly.
     "starlette>=0.47",
     "uvicorn>=0.35",
-    "sse-starlette>=2.1",
+    "sse-starlette>=3.4.8",
     # The pipeline page parses .github/workflows/*.yml at request time rather
     # than restating it, so the page can't drift from the YAML.
     "pyyaml>=6.0",
