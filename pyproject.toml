@@ -39,7 +39,7 @@ dependencies = [
     "mcp[cli]>=1.28.1,<2",
     # The dashboard. These already arrive transitively with mcp, but the app
     # imports them directly so they're declared directly.
-    "starlette>=0.47",
+    "starlette>=1.6.0",
     "uvicorn>=0.35",
     "sse-starlette>=2.1",
     # The pipeline page parses .github/workflows/*.yml at request time rather
